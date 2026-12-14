@@ -1,4 +1,5 @@
 package com.banking_backend.security;
+
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
@@ -42,10 +43,16 @@ public class JwtService {
 
     public boolean isTokenValid(String token) {
         try {
-            Date expiration = extractAllClaims(token).getExpiration();
-            return expiration.after(new Date());
-        } catch (JwtException | IllegalArgumentException e) {
-            // Token ខូច, ត្រូវបានកែប្រែ, ឬហត់សំណុំបែបបទខុស — ចាត់ទុកថាមិន valid
+            Claims claims = extractAllClaims(token);
+
+            Date expiration = claims.getExpiration();
+
+            return claims.getSubject() != null
+                    && !claims.getSubject().isBlank()
+                    && expiration != null
+                    && expiration.after(new Date());
+
+        } catch (JwtException | IllegalArgumentException exception) {
             return false;
         }
     }
@@ -59,6 +66,7 @@ public class JwtService {
     }
 
     private SecretKey getSignInKey() {
-        return Keys.hmacShaKeyFor(secretKey.getBytes(StandardCharsets.UTF_8));
+        return Keys.hmacShaKeyFor(
+                secretKey.getBytes(StandardCharsets.UTF_8));
     }
 }
