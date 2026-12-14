@@ -34,6 +34,12 @@ build/
 ### Environment / Secrets ###
 .env
 *.env
+.env.*
+!.env.example
+
+# Local Spring configuration
+application-local.properties
+*.properties.local
 
 ### Docker ###
 docker-compose.override.yml

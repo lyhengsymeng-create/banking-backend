@@ -13,36 +13,39 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-
 @RestController
-@RequestMapping("/api/v1/costomers")
+@RequestMapping("/api/v1/customers")
 @RequiredArgsConstructor
 public class CustomerController {
-    private  final CustomerService customerService;
+    private final CustomerService customerService;
 
     @PostMapping
-    public  ResponseEntity<ApiResponse<CustomerResponse>> create(
-            @Valid @RequestBody CustomerRequest request){
-            CustomerResponse response = customerService.create(request);
-            return ResponseEntity.status(HttpStatus.CREATED)
-                    .body(ApiResponse.success("Customer created" ,response));
+    public ResponseEntity<ApiResponse<CustomerResponse>> create(
+            @Valid @RequestBody CustomerRequest request) {
+        CustomerResponse response = customerService.create(request);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.success("Customer created", response));
     }
+
     @GetMapping("/{id}")
-    public  ResponseEntity<ApiResponse<CustomerResponse>>getById(@PathVariable Long id ){
-      return  ResponseEntity.ok(ApiResponse.success("OK" ,customerService.getById(id)));
+    public ResponseEntity<ApiResponse<CustomerResponse>> getById(@PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.success("OK", customerService.getById(id)));
     }
+
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<CustomerResponse>>> getAll(
             @PageableDefault(size = 10, sort = "id") Pageable pageable) {
         PageResponse<CustomerResponse> page = PageResponse.from(customerService.getAll(pageable));
         return ResponseEntity.ok(ApiResponse.success("OK", page));
     }
+
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<CustomerResponse>> update(
             @PathVariable Long id, @Valid @RequestBody CustomerRequest request) {
         return ResponseEntity.ok(ApiResponse.success("Customer updated",
                 customerService.update(id, request)));
     }
+
     // ADMIN Only one can delete Customer
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<Void>> delete(@PathVariable Long id) {
