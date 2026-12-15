@@ -5,10 +5,13 @@ import com.banking_backend.entity.Account;
 import com.banking_backend.entity.AccountStatus;
 import com.banking_backend.entity.AccountType;
 import com.banking_backend.entity.Customer;
+import com.banking_backend.entity.Role;
 import com.banking_backend.exception.ResourceNotFoundException;
+import com.banking_backend.exception.UnauthorizedException;
 import com.banking_backend.mapper.AccountMapper;
 import com.banking_backend.repository.AccountRepository;
 import com.banking_backend.repository.CustomerRepository;
+import com.banking_backend.security.AuthorizationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -17,6 +20,8 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.jpa.domain.Specification;
 import java.math.BigDecimal;
 import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -35,6 +40,9 @@ class AccountServiceimplTest {
 
     @Mock
     private AccountMapper accountMapper;
+
+    @Mock
+    private AuthorizationService authorizationService;
     //inject mocks into real class
     @InjectMocks
     private AccountServiceImpl accountService;
@@ -44,6 +52,7 @@ class AccountServiceimplTest {
     @BeforeEach
     void setUp() {
         customer = Customer.builder().id(1L).firstName("Sok").lastName("Dara").build();
+        when(authorizationService.getAuthenticatedRole()).thenReturn(Role.ADMIN);
     }
 
     @Test
@@ -111,6 +120,18 @@ class AccountServiceimplTest {
     void shouldRejectFreezeWhenAccountNotFound() {
         when(accountRepository.findById(404L)).thenReturn(Optional.empty());
         assertThrows(ResourceNotFoundException.class, () -> accountService.freeze(404L));
+    }
+
+    @Test
+    @DisplayName("Should reject account listing for an unsupported role")
+    void shouldRejectAccountListingForUnsupportedRole() {
+        when(authorizationService.getAuthenticatedRole()).thenReturn(null);
+
+        assertThrows(UnauthorizedException.class,
+                () -> accountService.getAll(null, PageRequest.of(0, 10)));
+
+        verify(accountRepository, never()).findAll(
+                any(Specification.class), any(PageRequest.class));
     }
 }
 

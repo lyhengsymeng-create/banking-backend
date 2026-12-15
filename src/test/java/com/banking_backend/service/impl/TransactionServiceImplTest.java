@@ -5,13 +5,16 @@ import com.banking_backend.dto.request.TransferRequest;
 import com.banking_backend.dto.request.WithdrawalRequest;
 import com.banking_backend.entity.Account;
 import com.banking_backend.entity.AccountStatus;
+import com.banking_backend.entity.Role;
 import com.banking_backend.entity.Transaction;
 import com.banking_backend.exception.InsufficientBalanceException;
 import com.banking_backend.exception.InvalidTransactionException;
 import com.banking_backend.exception.ResourceNotFoundException;
+import com.banking_backend.exception.UnauthorizedException;
 import com.banking_backend.mapper.TransactionMapper;
 import com.banking_backend.repository.AccountRepository;
 import com.banking_backend.repository.TransactionRepository;
+import com.banking_backend.security.AuthorizationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -42,6 +45,9 @@ class TransactionServiceImplTest {
     @Mock
     private TransactionMapper transactionMapper;
 
+    @Mock
+    private AuthorizationService authorizationService;
+
     @InjectMocks
     private TransactionServiceImpl transactionService;
 
@@ -63,6 +69,9 @@ class TransactionServiceImplTest {
                 .balance(BigDecimal.valueOf(100))
                 .status(AccountStatus.ACTIVE)
                 .build();
+
+        lenient().when(authorizationService.getAuthenticatedRole())
+                .thenReturn(Role.ADMIN);
 
         // transactionMapper.toResponse() ត្រូវហៅជានិច្ចមុននឹង return —
         // ចាំបាច់ mock វាដើម្បីកុំឲ្យ NullPointerException ក្នុងគ្រប់ test
@@ -198,6 +207,24 @@ class TransactionServiceImplTest {
 
         assertThrows(InsufficientBalanceException.class, () -> transactionService.transfer(request));
         verify(accountRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Should reject unsupported role when depositing")
+    void shouldRejectUnsupportedRole() {
+        when(authorizationService.getAuthenticatedRole()).thenReturn(null);
+        when(accountRepository.findByAccountNumber("ACC0000000001"))
+                .thenReturn(Optional.of(activeAccountA));
+
+        DepositRequest request = new DepositRequest(
+                "ACC0000000001", BigDecimal.TEN, "test");
+
+        assertThrows(UnauthorizedException.class,
+                () -> transactionService.deposit(request));
+
+        assertThat(activeAccountA.getBalance()).isEqualByComparingTo("500");
+        verify(accountRepository, never()).save(any());
+        verify(transactionRepository, never()).save(any());
     }
 }
 

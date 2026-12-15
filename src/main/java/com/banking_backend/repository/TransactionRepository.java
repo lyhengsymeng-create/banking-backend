@@ -12,12 +12,15 @@ import java.util.Optional;
 
 public interface TransactionRepository  extends JpaRepository <Transaction,Long> , JpaSpecificationExecutor<Transaction>{
     Optional<Transaction> findByTransactionReference (String reference);
-     @Query("""
-             SELECT t FROM Transaction t
-           WHERE t.senderAccount.accountNumber = :accountNumber
-              OR t.receiverAccount.accountNumber = :accountNumber
-           ORDER BY t.createdAt DESC
-             """)
-  List<Transaction> findByAccountNumber (@Param("accountNumber") String accountNumber);
+    @Query("""
+            SELECT t FROM Transaction t
+            LEFT JOIN t.senderAccount sender
+            LEFT JOIN t.receiverAccount receiver
+            WHERE sender.accountNumber = :accountNumber
+               OR receiver.accountNumber = :accountNumber
+            ORDER BY t.createdAt DESC
+            """)
+    List<Transaction> findByAccountNumber(
+            @Param("accountNumber") String accountNumber);
 
 }

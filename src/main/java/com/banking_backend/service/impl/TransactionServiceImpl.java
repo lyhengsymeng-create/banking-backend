@@ -6,14 +6,17 @@ import com.banking_backend.dto.request.WithdrawalRequest;
 import com.banking_backend.dto.response.TransactionResponse;
 import com.banking_backend.entity.Account;
 import com.banking_backend.entity.AccountStatus;
+import com.banking_backend.entity.Role;
 import com.banking_backend.entity.Transaction;
 import com.banking_backend.entity.TransactionType;
 import com.banking_backend.exception.InsufficientBalanceException;
 import com.banking_backend.exception.InvalidTransactionException;
 import com.banking_backend.exception.ResourceNotFoundException;
+import com.banking_backend.exception.UnauthorizedException;
 import com.banking_backend.mapper.TransactionMapper;
 import com.banking_backend.repository.AccountRepository;
 import com.banking_backend.repository.TransactionRepository;
+import com.banking_backend.security.AuthorizationService;
 import com.banking_backend.service.TransactionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -33,6 +36,7 @@ public class TransactionServiceImpl implements TransactionService {
     private final AccountRepository accountRepository;
     private final TransactionRepository transactionRepository;
     private final TransactionMapper transactionMapper;
+    private final AuthorizationService authorizationService;
 
     @Override
     @Transactional
@@ -41,6 +45,7 @@ public class TransactionServiceImpl implements TransactionService {
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Account not found: " + request.accountNumber()));
 
+        requireAccountAccess(account);
         validateActive(account);
 
         account.setBalance(account.getBalance().add(request.amount()));
@@ -64,6 +69,7 @@ public class TransactionServiceImpl implements TransactionService {
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Account not found: " + request.accountNumber()));
 
+        requireAccountAccess(account);
         validateActive(account);
         validateSufficientBalance(account, request.amount());
 
@@ -93,6 +99,9 @@ public class TransactionServiceImpl implements TransactionService {
         Account sender = accountRepository.findByAccountNumber(request.senderAccountNumber())
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Sender account not found: " + request.senderAccountNumber()));
+
+        requireAccountAccess(sender);
+
         Account receiver = accountRepository.findByAccountNumber(request.receiverAccountNumber())
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Receiver account not found: " + request.receiverAccountNumber()));
@@ -120,15 +129,32 @@ public class TransactionServiceImpl implements TransactionService {
 
     @Override
     public List<TransactionResponse> getHistory(String accountNumber) {
-        if (!accountRepository.existsByAccountNumber(accountNumber)) {
-            throw new ResourceNotFoundException("Account not found: " + accountNumber);
-        }
+        Account account = accountRepository.findByAccountNumber(accountNumber)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Account not found: " + accountNumber));
+
+        requireAccountAccess(account);
+
         return transactionRepository.findByAccountNumber(accountNumber).stream()
                 .map(transactionMapper::toResponse)
                 .toList();
     }
 
     // Private helper methods — protect code dubplicat
+
+    private void requireAccountAccess(Account account) {
+        Role role = authorizationService.getAuthenticatedRole();
+
+        if (role == Role.ADMIN || role == Role.STAFF) {
+            return;
+        }
+
+        if (role == Role.CUSTOMER && authorizationService.owns(account)) {
+            return;
+        }
+
+        throw new UnauthorizedException("You do not have access to this account");
+    }
 
     private void validateActive(Account account) {
         if (account.getStatus() != AccountStatus.ACTIVE) {

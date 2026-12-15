@@ -13,7 +13,9 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultMatcher;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -87,5 +89,20 @@ class AdminControllerSecurityTest {
         .andExpect(jsonPath("$.data.role").value("STAFF"));
 
     verify(authService).createStaff(any(CreateStaffRequest.class));
+  }
+
+  @Test
+  @DisplayName("Unauthenticated user must not create STAFF")
+  void unauthenticatedMustNotCreateStaff() throws Exception {
+
+    // Blocked = 401 or 403 (SecurityConfig defines no AuthenticationEntryPoint; Spring's default decides).
+    ResultMatcher rejected = result -> assertThat(result.getResponse().getStatus()).isIn(401, 403);
+
+    mockMvc.perform(post("/api/v1/admin/staff")
+        .contentType(MediaType.APPLICATION_JSON)
+        .content(staffJson))
+        .andExpect(rejected);
+
+    verify(authService, never()).createStaff(any(CreateStaffRequest.class));
   }
 }
